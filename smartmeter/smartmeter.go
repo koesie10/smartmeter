@@ -30,14 +30,14 @@ var oldGasFormat = regexp.MustCompile(`^0-1:24\.3\.0\((\d+)\)`)
 var oldGasFormatNextLine = regexp.MustCompile(`^\((\d{5}.\d{3})\)$`)
 
 type SmartMeter struct {
-	r io.Reader
-	l Logger
+	scanner *bufio.Scanner
+	l       Logger
 }
 
 func New(r io.Reader) (*SmartMeter, error) {
 	return &SmartMeter{
-		r: r,
-		l: NewStderrLog(),
+		scanner: bufio.NewScanner(r),
+		l:       NewStderrLog(),
 	}, nil
 }
 
@@ -47,14 +47,12 @@ func (sm *SmartMeter) Read() (*P1Packet, error) {
 	var startFound bool
 	var endFound bool
 
-	scanner := bufio.NewScanner(sm.r)
-
 	for !startFound || !endFound {
-		if !scanner.Scan() {
-			return nil, fmt.Errorf("failed to find enough data: %v", scanner.Err())
+		if !sm.scanner.Scan() {
+			return nil, fmt.Errorf("failed to find enough data: %v", sm.scanner.Err())
 		}
 
-		line := scanner.Bytes()
+		line := sm.scanner.Bytes()
 
 		linesRead++
 
