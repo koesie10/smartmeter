@@ -6,22 +6,20 @@ import (
 	"time"
 
 	"github.com/koesie10/pflagenv"
+	"github.com/spf13/cobra"
+
 	"github.com/koesie10/smartmeter/debugjson"
-	"github.com/koesie10/smartmeter/influx"
 	"github.com/koesie10/smartmeter/mqtt"
 	"github.com/koesie10/smartmeter/prometheus"
 	"github.com/koesie10/smartmeter/serialinput"
 	"github.com/koesie10/smartmeter/smartmeter"
-	"github.com/spf13/cobra"
 )
 
 var publishConfig = struct {
 	MQTT       mqtt.PublisherOptions       `env:",squash"`
-	Influx     influx.PublisherOptions     `env:",squash"`
 	Prometheus prometheus.PublisherOptions `env:",squash"`
 
-	EnableJSONDebug   bool `env:"ENABLE_JSON_DEBUG" flag:"enable-json-debug" desc:"enable json debug output"`
-	EnableInfluxDebug bool `env:"ENABLE_INFLUX_DEBUG" flag:"enable-influx-debug" desc:"enable influx debug output"`
+	EnableJSONDebug bool `env:"ENABLE_JSON_DEBUG" flag:"enable-json-debug" desc:"enable json debug output"`
 }{
 	MQTT: mqtt.PublisherOptions{
 		Brokers: []string{"tcp://127.0.0.1:1883"},
@@ -35,15 +33,6 @@ var publishConfig = struct {
 		},
 	},
 
-	Influx: influx.PublisherOptions{
-		Addr:   "http://localhost:8086",
-		Bucket: "smartmeter",
-
-		ElectricityMeasurementName: "smartmeter_electricity",
-		PhaseMeasurementName:       "smartmeter_phase",
-		GasMeasurementName:         "smartmeter_gas",
-	},
-
 	Prometheus: prometheus.PublisherOptions{
 		Addr: ":8888",
 	},
@@ -51,7 +40,7 @@ var publishConfig = struct {
 
 var publishCmd = &cobra.Command{
 	Use:   "publish",
-	Short: "Publish P1 packets to various publishers, including InfluxDB and Prometheus",
+	Short: "Publish P1 packets to various publishers, such as Prometheus",
 	PreRunE: func(cmd *cobra.Command, args []string) error {
 		if err := pflagenv.Parse(&publishConfig); err != nil {
 			return err
@@ -76,32 +65,6 @@ func runPublish() error {
 		publishers = append(publishers, publisher)
 
 		logger.Info("JSON debug publisher enabled")
-	}
-
-	if publishConfig.Influx.Addr != "" {
-		publisher, err := influx.NewPublisher(publishConfig.Influx)
-		if err != nil {
-			return fmt.Errorf("failed to create InfluxDB publisher: %w", err)
-		}
-		defer publisher.Close()
-		publishers = append(publishers, publisher)
-
-		logger.Info("InfluxDB publisher enabled")
-	}
-
-	if publishConfig.EnableInfluxDebug {
-		publisher, err := influx.NewDebugPublisher(influx.DebugPublisherOptions{
-			ElectricityMeasurementName: "smartmeter_electricity",
-			PhaseMeasurementName:       "smartmeter_phase",
-			GasMeasurementName:         "smartmeter_gas",
-		})
-		if err != nil {
-			return fmt.Errorf("failed to create InfluxDB debug publisher: %w", err)
-		}
-		defer publisher.Close()
-		publishers = append(publishers, publisher)
-
-		logger.Info("InfluxDB debug publisher enabled")
 	}
 
 	if publishConfig.Prometheus.Addr != "" {

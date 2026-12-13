@@ -31,7 +31,6 @@ sudo nano /etc/systemd/system/smartmeter.service
 Description=smartmeter
 Wants=network-online.target
 After=network-online.target
-After=influxdb.service
 AssertFileIsExecutable=/usr/local/bin/smartmeter
 
 [Service]
@@ -42,7 +41,7 @@ PermissionsStartOnly=true
 
 Restart=always
 
-ExecStart=/usr/local/bin/smartmeter publish --influx-database telegraf --influx-tags="house=myhouse"
+ExecStart=/usr/local/bin/smartmeter publish
 
 [Install]
 WantedBy=multi-user.target
