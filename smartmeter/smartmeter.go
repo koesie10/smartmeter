@@ -415,7 +415,7 @@ func (sm *SmartMeter) parsePacket(datagram [][]byte) (*P1Packet, error) {
 			}
 			p.Gas.Consumed, err = strconv.ParseFloat(result[1], 64)
 			if err != nil {
-				return nil, WrapError(err, "gas consumption", result[3])
+				return nil, WrapError(err, "gas consumption", result[1])
 			}
 			result = oldGasFormat.FindStringSubmatch(string(line))
 			if result == nil {
