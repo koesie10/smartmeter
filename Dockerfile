@@ -1,11 +1,11 @@
-FROM golang:1.23.6 as builder
+FROM golang:1.27.5 as builder
 
 RUN mkdir /app
 WORKDIR /app
 COPY . /app/
 RUN CGO_ENABLED=0 go build -o bin/smartmeter ./cmd/smartmeter
 
-FROM alpine:3.21.2
+FROM alpine:3.25.0
 RUN apk --update add ca-certificates
 RUN mkdir /app
 WORKDIR /app
