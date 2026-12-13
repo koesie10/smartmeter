@@ -8,12 +8,24 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
+	_ "time/tzdata"
 )
 
 const dateFormat = "060102150405"
 
-var newGasFormat = regexp.MustCompile(`^0-1:24\.2\.1\((\d+)([SW])\)\((\d{5}\.\d{3})\*m3\)$`)
+var cetZone = time.FixedZone("CET", 1*60*60)
+var cestZone = time.FixedZone("CEST", 2*60*60)
+var amsterdamZone = sync.OnceValue[*time.Location](func() *time.Location {
+	loc, err := time.LoadLocation("Europe/Amsterdam")
+	if err != nil {
+		return time.Local
+	}
+	return loc
+})
+
+var newGasFormat = regexp.MustCompile(`^0-1:24\.2\.1\((\d+[SW])\)\((\d{5}\.\d{3})\*m3\)$`)
 var oldGasFormat = regexp.MustCompile(`^0-1:24\.3\.0\((\d+)\)`)
 var oldGasFormatNextLine = regexp.MustCompile(`^\((\d{5}.\d{3})\)$`)
 
@@ -85,7 +97,7 @@ func (sm *SmartMeter) parsePacket(datagram [][]byte) (*P1Packet, error) {
 		case "1-3:0.2.8":
 			p.DSMRVersion = data
 		case "0-0:1.0.0":
-			p.Timestamp, err = time.ParseInLocation(dateFormat, data[:len(data)-1], time.Local)
+			p.Timestamp, err = parseTimestamp(data)
 			if err != nil {
 				return nil, WrapError(err, "timestamp", data)
 			}
@@ -343,7 +355,7 @@ func (sm *SmartMeter) parsePacket(datagram [][]byte) (*P1Packet, error) {
 
 				data := string(lineData[nextDataStart+1 : nextDataEnd])
 
-				item.Timestamp, err = time.ParseInLocation(dateFormat, data[:len(data)-1], time.Local)
+				item.Timestamp, err = parseTimestamp(data)
 				if err != nil {
 					return nil, WrapError(err, "power failure timestamp", data)
 				}
@@ -390,11 +402,11 @@ func (sm *SmartMeter) parsePacket(datagram [][]byte) (*P1Packet, error) {
 			if result == nil {
 				return nil, WrapError(fmt.Errorf("no regex match"), "gas format", string(line))
 			}
-			p.Gas.Consumed, err = strconv.ParseFloat(result[3], 64)
+			p.Gas.Consumed, err = strconv.ParseFloat(result[2], 64)
 			if err != nil {
-				return nil, WrapError(err, "gas consumption", result[3])
+				return nil, WrapError(err, "gas consumption", result[2])
 			}
-			p.Gas.MeasuredAt, err = time.Parse(dateFormat, result[1])
+			p.Gas.MeasuredAt, err = parseTimestamp(result[1])
 			if err != nil {
 				return nil, WrapError(err, "gas measurement time", result[1])
 			}
@@ -411,7 +423,7 @@ func (sm *SmartMeter) parsePacket(datagram [][]byte) (*P1Packet, error) {
 			if result == nil {
 				return nil, WrapError(fmt.Errorf("no regex match"), "gas format", string(line))
 			}
-			p.Gas.MeasuredAt, err = time.Parse(dateFormat, result[1])
+			p.Gas.MeasuredAt, err = parseTimestamp(result[1])
 			if err != nil {
 				return nil, WrapError(err, "gas measurement time", result[1])
 			}
@@ -432,4 +444,19 @@ func (sm *SmartMeter) getValueAndUnit(data string) (string, string) {
 	}
 
 	return data[:index], data[index+1:]
+}
+
+func parseTimestamp(data string) (time.Time, error) {
+	if len(data) == 0 {
+		return time.Time{}, fmt.Errorf("empty timestamp")
+	}
+
+	switch data[len(data)-1] {
+	case 'W':
+		return time.ParseInLocation(dateFormat, data[:len(data)-1], cetZone)
+	case 'S':
+		return time.ParseInLocation(dateFormat, data[:len(data)-1], cestZone)
+	default:
+		return time.ParseInLocation(dateFormat, data, amsterdamZone())
+	}
 }
