@@ -2,6 +2,7 @@ name: Build
 
 on:
   push:
+  pull_request:
 
 jobs:
 
@@ -14,6 +15,12 @@ jobs:
       uses: actions/setup-go@v7
       with:
         go-version: "1.27.5"
+
+    - name: Vet
+      run: go vet ./...
+
+    - name: Test
+      run: go test ./...
 
     - name: Build
       run: go build -v ./...
